@@ -55,6 +55,7 @@ function AskItem(props: PluginSidebarItemProps) {
         quote,
         (text, agentId) => openAskNew(agentId, quote(text)),
         (text, agentId) => openAskNew(agentId, quote(text), (question) => fork(agentId, question)),
+        (text, agentId) => show(agentId, "", `${quote(text)}Tell me more about this.`),
       ),
     [c.surface0, c.foreground, c.border],
   );
