@@ -55,7 +55,12 @@ function AskItem(props: PluginSidebarItemProps) {
         quote,
         (text, agentId) => openAskNew(agentId, quote(text)),
         (text, agentId) => openAskNew(agentId, quote(text), (question) => fork(agentId, question)),
-        (text, agentId) => show(agentId, "", `${quote(text)}Tell me more about this.`),
+        // In an agent panel it goes straight to that agent's chat; elsewhere there is no chat, so Ask answers.
+        (text, agentId) => {
+          const msg = `${quote(text)}Tell me more`;
+          if (agentId) void sendToAgent(agentId, msg);
+          else show(null, "", msg);
+        },
       ),
     [c.surface0, c.foreground, c.border],
   );
@@ -65,6 +70,8 @@ function AskItem(props: PluginSidebarItemProps) {
 // Set by contribute: opens Ask where Settings → Ask says. The side panel needs a workspace;
 // without one (a selection outside an agent) it falls back to the window.
 let show: (agentId: string | null, seed?: string, send?: string, workspaceId?: string | null) => void = (agentId, seed) => openAsk(agentId, seed);
+// Set by contribute: posts text to agentId's chat as a user message.
+let sendToAgent: (agentId: string, text: string) => Promise<void> = async () => {};
 // Set by contribute: a new agent in agentId's workspace, with its chat history (like Paseo's Fork), asked question.
 let fork: (agentId: string, question: string) => Promise<void> = async () => {};
 
@@ -84,6 +91,7 @@ export default function contribute(client: PluginClientContext) {
     openAsk(agentId, seed, send, !side);
     if (side && workspaceId) client.openPanel("ask", { workspaceId, location: "explorer" });
   };
+  sendToAgent = (agentId, text) => client.paseo.agents.ref(agentId).send(text);
   fork = async (agentId, question) => {
     const t = await client.paseo.agents.ref(agentId).timeline.refetch({ direction: "tail", limit: 1000, projection: "canonical" });
     const a = t.agent;

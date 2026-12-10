@@ -8,7 +8,7 @@ A floating window for quick questions, answered by Claude on the daemon.
 
 Click "Ask" in the workspace header or in an agent's composer, or type `/btw <question>` in a composer to send the question to Ask instead of the agent. Follow-ups stay in the same thread, and "History" keeps your last 100 conversations.
 
-Select text anywhere in Paseo to ask about it. Buttons: "Ask", and "Tell me more", which asks Claude to expand on the selection. In an agent's chat you also get "Quote", which drops the text into that agent's message box, and "Ask in new chat", which starts a new agent with this chat's history.
+Select text anywhere in Paseo to ask about it. Buttons: "Ask", "Quote" (in an agent's chat: drops the text into its message box), "Tell me more" (in an agent's chat: sends the quoted text with "Tell me more" to that agent; elsewhere it asks in the Ask window), and in an agent's chat also "Ask in new chat", which starts a new agent with this chat's history.
 
 Ask opens as a floating window or as a tab in the right-hand panel (Settings → Plugins → paseo-ask → ⋯ → Ask). On desktop you can move and resize the window, paste images and attach files.
 
