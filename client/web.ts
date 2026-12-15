@@ -33,7 +33,6 @@ type DomTextarea = {
   rows: number;
   style: Record<string, string>;
   focus(): void;
-  addEventListener(type: "keydown", fn: (e: { key: string; shiftKey: boolean; isComposing?: boolean; preventDefault(): void }) => void): void;
 };
 type DomSelection = {
   rangeCount: number;
@@ -63,11 +62,14 @@ declare class FileReader {
   readAsDataURL(file: DomFile): void;
 }
 type PointerLike = { clientX: number; clientY: number };
+type KeyLike = { key: string; target: unknown; shiftKey: boolean; isComposing?: boolean; preventDefault(): void; stopPropagation(): void };
 declare const innerWidth: number;
 declare const innerHeight: number;
 declare const window: {
   addEventListener(type: "pointermove" | "pointerup", fn: (e: PointerLike) => void): void;
   removeEventListener(type: "pointermove" | "pointerup", fn: (e: PointerLike) => void): void;
+  addEventListener(type: "keydown", fn: (e: KeyLike) => void, capture: boolean): void;
+  removeEventListener(type: "keydown", fn: (e: KeyLike) => void, capture: boolean): void;
 };
 
 const isWeb = Platform.OS === "web";
@@ -229,6 +231,7 @@ function notePopup(colors: SelectionColors, at: { left: number; top: number }, o
   const close = () => {
     box.remove();
     document.removeEventListener("mousedown", outside, true);
+    window.removeEventListener("keydown", onKey, true);
   };
   const outside = (e: { target: unknown }) => {
     if (!box.contains(e.target)) close();
@@ -238,13 +241,17 @@ function notePopup(colors: SelectionColors, at: { left: number; top: number }, o
     close();
     then(note);
   };
-  input.addEventListener("keydown", (e) => {
+  // Window capture runs before the app's own key handlers, which otherwise swallow Enter.
+  const onKey = (e: KeyLike) => {
+    if (e.target !== input) return;
     if (e.key === "Escape") close();
     else if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
+      e.stopPropagation();
       submit(onGo);
     }
-  });
+  };
+  window.addEventListener("keydown", onKey, true);
   box.appendChild(input);
   const row = document.createElement("div");
   Object.assign(row.style, { display: "flex", justifyContent: "flex-end", gap: "8px" });
