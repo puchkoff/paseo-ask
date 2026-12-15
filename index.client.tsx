@@ -61,6 +61,7 @@ function AskItem(props: PluginSidebarItemProps) {
           if (agentId) void sendToAgent(agentId, msg);
           else show(null, "", msg);
         },
+        (message, agentId) => void sendToAgent(agentId, message),
       ),
     [c.surface0, c.foreground, c.border],
   );

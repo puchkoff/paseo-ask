@@ -177,17 +177,17 @@ function insertInto(input: DomEl, text: string): void {
   document.execCommand("insertText", false, (end && !input.value?.endsWith("\n") ? "\n" : "") + text);
 }
 
-// A small box under the selection for a note: Go (or Enter) hands it on, Escape or a click outside drops it.
-function notePopup(colors: SelectionColors, at: { left: number; top: number }, onGo: (note: string) => void): void {
+// A small box under the selection for a note: Go (or Enter) sends, Insert only fills the composer; Escape or a click outside drops it.
+function notePopup(colors: SelectionColors, at: { left: number; top: number }, onGo: (note: string) => void, onInsert: (note: string) => void): void {
   document.getElementById("paseo-ask-quote")?.remove();
   const box = document.createElement("div");
   box.id = "paseo-ask-quote";
   Object.assign(box.style, {
     position: "fixed",
     zIndex: "2147483647",
-    left: `${Math.max(8, Math.min(at.left, innerWidth - 368))}px`,
+    left: `${Math.max(8, Math.min(at.left, innerWidth - 428))}px`,
     top: `${Math.max(8, Math.min(at.top, innerHeight - 140))}px`,
-    width: "360px",
+    width: "420px",
     padding: "8px",
     display: "flex",
     gap: "6px",
@@ -211,8 +211,11 @@ function notePopup(colors: SelectionColors, at: { left: number; top: number }, o
     font: "14px system-ui, sans-serif",
     outline: "none",
   });
+  const button = (label: string, title: string, onClick: (note: string) => void) => {
   const go = document.createElement("button");
-  go.textContent = "Go";
+  go.textContent = label;
+  go.setAttribute("title", title);
+  go.addEventListener("click", () => submit(onClick));
   Object.assign(go.style, {
     padding: "7px 16px",
     borderRadius: "999px",
@@ -222,6 +225,8 @@ function notePopup(colors: SelectionColors, at: { left: number; top: number }, o
     font: "500 15px system-ui, sans-serif",
     cursor: "pointer",
   });
+  return go;
+  };
   const close = () => {
     box.remove();
     document.removeEventListener("mousedown", outside, true);
@@ -229,21 +234,21 @@ function notePopup(colors: SelectionColors, at: { left: number; top: number }, o
   const outside = (e: { target: unknown }) => {
     if (!box.contains(e.target)) close();
   };
-  const submit = () => {
+  const submit = (then: (note: string) => void) => {
     const note = input.value.trim();
     close();
-    onGo(note);
+    then(note);
   };
-  go.addEventListener("click", submit);
   input.addEventListener("keydown", (e) => {
     if (e.key === "Escape") close();
     else if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
-      submit();
+      submit(onGo);
     }
   });
   box.appendChild(input);
-  box.appendChild(go);
+  box.appendChild(button("Insert", "Put the quote and note into the message box without sending", onInsert));
+  box.appendChild(button("Go", "Send the quote and note to the agent now", onGo));
   document.body.appendChild(box);
   document.addEventListener("mousedown", outside, true);
   input.focus();
@@ -259,6 +264,7 @@ export function watchSelection(
   onAsk: (text: string, agentId: string | null) => void,
   onNewChat: (text: string, agentId: string) => void,
   onMore: (text: string, agentId: string | null) => void,
+  onSend: (message: string, agentId: string) => void,
 ): () => void {
   if (!isWeb) return () => {};
   let buttons: DomButton[] = [];
@@ -319,7 +325,12 @@ export function watchSelection(
     add("Ask", "Ask about the selection", () => onAsk(text, agentId));
     if (composer)
       add("Quote", "Quote the selection in the agent's message", () =>
-        notePopup(colors, { left: r.left, top: r.bottom + 4 }, (note) => insertInto(composer, quote(text) + note)),
+        notePopup(
+          colors,
+          { left: r.left, top: r.bottom + 4 },
+          (note) => (agentId ? onSend(quote(text) + note, agentId) : insertInto(composer, quote(text) + note)),
+          (note) => insertInto(composer, quote(text) + note),
+        ),
       );
     add("Tell me more", "Send the quoted selection with Tell me more to the agent", () => onMore(text, agentId));
     if (agentId) add("Ask in new chat", "Ask about the selection in a new chat forked from this agent", () => onNewChat(text, agentId));
