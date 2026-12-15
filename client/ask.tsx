@@ -6,7 +6,7 @@ import { type AskFile, askPoll, askStart, askSteer, askStop, askUpload, type Ste
 import { mixHex } from "../shared/color.ts";
 import { enterAction, sendAction } from "../shared/send.ts";
 import { type Session, sessionTitle, upsertSession } from "../shared/sessions.ts";
-import { autoGrow, confirmed, focusById, focusEnd, keepFocus, load, onPasteFiles, sendSettings, type PickedFile, pickFiles, save, setZoom } from "./web.ts";
+import { releaseSelection, autoGrow, confirmed, focusById, focusEnd, keepFocus, load, onPasteFiles, sendSettings, type PickedFile, pickFiles, save, setZoom } from "./web.ts";
 import { Steps } from "./steps.tsx";
 import { BACKDROP_ID, FloatingWindow } from "./window.tsx";
 
@@ -102,7 +102,7 @@ function set(patch: Partial<State>) {
 const subscribe = (l: () => void) => (store.listeners.add(l), () => void store.listeners.delete(l));
 const useAskState = () => useSyncExternalStore(subscribe, current);
 
-export const setAskOpen = (open: boolean) => set(open ? { open, unread: false } : { open, fork: null });
+export const setAskOpen = (open: boolean) => (open || releaseSelection(), set(open ? { open, unread: false } : { open, fork: null }));
 export const askMode = () => current().mode;
 export const setAskMode = (mode: AskMode) => set({ mode });
 export const useAskMode = () => useAskState().mode;

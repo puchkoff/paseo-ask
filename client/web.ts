@@ -49,11 +49,17 @@ declare const document: {
   createElement(tag: "button"): DomButton;
   createElement(tag: "div"): DomBox;
   createElement(tag: "textarea"): DomTextarea;
+  createElement(tag: "style"): { id: string; textContent: string };
+  head: { appendChild(el: { id: string; textContent: string }): void };
   body: { appendChild(el: DomButton | DomBox): void; style: Record<string, string> };
   addEventListener(type: DocEvent, fn: (e: any) => void, capture?: boolean): void;
   removeEventListener(type: DocEvent, fn: (e: any) => void, capture?: boolean): void;
 };
 declare function getSelection(): DomSelection | null;
+declare const CSS: { highlights?: { set(name: string, h: unknown): void; delete(name: string): void } } | undefined;
+declare class Highlight {
+  constructor(range: unknown);
+}
 declare function confirm(message: string): boolean;
 declare class FileReader {
   result: string | null;
@@ -179,6 +185,21 @@ function insertInto(input: DomEl, text: string): void {
   document.execCommand("insertText", false, (end && !input.value?.endsWith("\n") ? "\n" : "") + text);
 }
 
+// Focus in a popup clears the page selection; a CSS highlight keeps the selected text marked while a popup is open.
+const HELD = "paseo-ask-held";
+export function holdSelection(): void {
+  const sel = getSelection();
+  if (!isWeb || !sel?.rangeCount || !CSS?.highlights || typeof Highlight === "undefined") return;
+  if (!document.getElementById("paseo-ask-held-style")) {
+    const style = document.createElement("style");
+    style.id = "paseo-ask-held-style";
+    style.textContent = `::highlight(${HELD}) { background-color: Highlight; color: HighlightText; }`;
+    document.head.appendChild(style);
+  }
+  CSS.highlights.set(HELD, new Highlight(sel.getRangeAt(0)));
+}
+export const releaseSelection = () => void (isWeb && CSS?.highlights?.delete(HELD));
+
 // A small box under the selection for a note: Go (or Enter) sends, Insert only fills the composer; Escape or a click outside drops it.
 function notePopup(colors: SelectionColors, at: { left: number; top: number }, onGo: (note: string) => void, onInsert: (note: string) => void): void {
   document.getElementById("paseo-ask-quote")?.remove();
@@ -229,6 +250,7 @@ function notePopup(colors: SelectionColors, at: { left: number; top: number }, o
   return go;
   };
   const close = () => {
+    releaseSelection();
     box.remove();
     document.removeEventListener("mousedown", outside, true);
     window.removeEventListener("keydown", onKey, true);
@@ -290,6 +312,7 @@ export function watchSelection(
   };
   const show = () => {
     hide();
+    if (getSelection()?.isCollapsed === false) releaseSelection();
     const sel = getSelection();
     const text = sel && !sel.isCollapsed ? sel.toString().trim() : "";
     if (!sel || !text || !sel.rangeCount) return;
@@ -325,6 +348,7 @@ export function watchSelection(
       b.addEventListener("click", (e) => {
         e.stopPropagation();
         hide();
+        holdSelection();
         getSelection()?.removeAllRanges();
         onClick();
       });
@@ -341,7 +365,7 @@ export function watchSelection(
           (note) => insertInto(composer, quote(text) + note),
         ),
       );
-    add("Tell me more", "Send the quoted selection with Tell me more to the agent", () => onMore(text, agentId));
+    add("Tell me more", "Send the quoted selection with Tell me more to the agent", () => (releaseSelection(), onMore(text, agentId)));
     if (agentId) add("Ask in new chat", "Ask about the selection in a new chat forked from this agent", () => onNewChat(text, agentId));
     // Keep them on screen: pull in from the right edge, and put them above the end when there's no room below.
     const gap = 6;
