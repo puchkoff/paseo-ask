@@ -26,7 +26,7 @@ type DomButton = {
   addEventListener(type: "mousedown" | "click", fn: (e: { preventDefault(): void; stopPropagation(): void }) => void): void;
   remove(): void;
 };
-type DomBox = { id: string; style: Record<string, string>; appendChild(el: DomButton | DomTextarea): void; contains(node: unknown): boolean; remove(): void };
+type DomBox = { id: string; style: Record<string, string>; appendChild(el: DomButton | DomTextarea | DomBox): void; contains(node: unknown): boolean; remove(): void };
 type DomTextarea = {
   value: string;
   placeholder: string;
@@ -185,30 +185,29 @@ function notePopup(colors: SelectionColors, at: { left: number; top: number }, o
   Object.assign(box.style, {
     position: "fixed",
     zIndex: "2147483647",
-    left: `${Math.max(8, Math.min(at.left, innerWidth - 428))}px`,
-    top: `${Math.max(8, Math.min(at.top, innerHeight - 140))}px`,
-    width: "420px",
-    padding: "8px",
+    left: `${Math.max(8, Math.min(at.left, innerWidth - 568))}px`,
+    top: `${Math.max(8, Math.min(at.top, innerHeight - 260))}px`,
+    width: "560px",
+    padding: "14px",
     display: "flex",
-    gap: "6px",
-    alignItems: "flex-end",
-    borderRadius: "12px",
+    flexDirection: "column",
+    gap: "10px",
+    borderRadius: "14px",
     border: `1px solid ${colors.border}`,
     background: colors.background,
     boxShadow: "0 4px 16px rgba(0,0,0,0.2)",
   });
   const input = document.createElement("textarea");
   input.placeholder = "Your text after the quote";
-  input.rows = 3;
+  input.rows = 5;
   Object.assign(input.style, {
-    flex: "1",
     resize: "vertical",
     border: `1px solid ${colors.border}`,
     borderRadius: "8px",
-    padding: "6px 8px",
+    padding: "10px 12px",
     background: "transparent",
     color: colors.foreground,
-    font: "14px system-ui, sans-serif",
+    font: "17px system-ui, sans-serif",
     outline: "none",
   });
   const button = (label: string, title: string, onClick: (note: string) => void) => {
@@ -217,12 +216,12 @@ function notePopup(colors: SelectionColors, at: { left: number; top: number }, o
   go.setAttribute("title", title);
   go.addEventListener("click", () => submit(onClick));
   Object.assign(go.style, {
-    padding: "7px 16px",
+    padding: "9px 22px",
     borderRadius: "999px",
     border: `1px solid ${colors.border}`,
     background: colors.background,
     color: colors.foreground,
-    font: "500 15px system-ui, sans-serif",
+    font: "500 17px system-ui, sans-serif",
     cursor: "pointer",
   });
   return go;
@@ -247,8 +246,11 @@ function notePopup(colors: SelectionColors, at: { left: number; top: number }, o
     }
   });
   box.appendChild(input);
-  box.appendChild(button("Insert", "Put the quote and note into the message box without sending", onInsert));
-  box.appendChild(button("Go", "Send the quote and note to the agent now", onGo));
+  const row = document.createElement("div");
+  Object.assign(row.style, { display: "flex", justifyContent: "flex-end", gap: "8px" });
+  row.appendChild(button("Insert", "Put the quote and note into the message box without sending", onInsert));
+  row.appendChild(button("Go", "Send the quote and note to the agent now", onGo));
+  box.appendChild(row);
   document.body.appendChild(box);
   document.addEventListener("mousedown", outside, true);
   input.focus();
