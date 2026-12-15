@@ -26,6 +26,15 @@ type DomButton = {
   addEventListener(type: "mousedown" | "click", fn: (e: { preventDefault(): void; stopPropagation(): void }) => void): void;
   remove(): void;
 };
+type DomBox = { id: string; style: Record<string, string>; appendChild(el: DomButton | DomTextarea): void; contains(node: unknown): boolean; remove(): void };
+type DomTextarea = {
+  value: string;
+  placeholder: string;
+  rows: number;
+  style: Record<string, string>;
+  focus(): void;
+  addEventListener(type: "keydown", fn: (e: { key: string; shiftKey: boolean; isComposing?: boolean; preventDefault(): void }) => void): void;
+};
 type DomSelection = {
   rangeCount: number;
   isCollapsed: boolean;
@@ -33,13 +42,15 @@ type DomSelection = {
   getRangeAt(i: number): { getBoundingClientRect(): DomRect; getClientRects(): ArrayLike<DomRect>; commonAncestorContainer: { parentElement: DomEl | null } & Partial<DomEl> };
   removeAllRanges(): void;
 };
-type DocEvent = "paste" | "mouseup" | "keyup" | "keydown" | "scroll" | "selectionchange" | "focusin";
+type DocEvent = "mousedown" | "paste" | "mouseup" | "keyup" | "keydown" | "scroll" | "selectionchange" | "focusin";
 declare const document: {
-  getElementById(id: string): { style: Record<string, string>; scrollHeight: number; focus(): void } | null;
+  getElementById(id: string): { style: Record<string, string>; scrollHeight: number; focus(): void; remove(): void } | null;
   execCommand(command: "insertText", showUi: boolean, value: string): boolean;
   createElement(tag: "input"): DomInput;
   createElement(tag: "button"): DomButton;
-  body: { appendChild(el: DomButton): void; style: Record<string, string> };
+  createElement(tag: "div"): DomBox;
+  createElement(tag: "textarea"): DomTextarea;
+  body: { appendChild(el: DomButton | DomBox): void; style: Record<string, string> };
   addEventListener(type: DocEvent, fn: (e: any) => void, capture?: boolean): void;
   removeEventListener(type: DocEvent, fn: (e: any) => void, capture?: boolean): void;
 };
@@ -166,9 +177,82 @@ function insertInto(input: DomEl, text: string): void {
   document.execCommand("insertText", false, (end && !input.value?.endsWith("\n") ? "\n" : "") + text);
 }
 
+// A small box under the selection for a note: Go (or Enter) hands it on, Escape or a click outside drops it.
+function notePopup(colors: SelectionColors, at: { left: number; top: number }, onGo: (note: string) => void): void {
+  document.getElementById("paseo-ask-quote")?.remove();
+  const box = document.createElement("div");
+  box.id = "paseo-ask-quote";
+  Object.assign(box.style, {
+    position: "fixed",
+    zIndex: "2147483647",
+    left: `${Math.max(8, Math.min(at.left, innerWidth - 368))}px`,
+    top: `${Math.max(8, Math.min(at.top, innerHeight - 140))}px`,
+    width: "360px",
+    padding: "8px",
+    display: "flex",
+    gap: "6px",
+    alignItems: "flex-end",
+    borderRadius: "12px",
+    border: `1px solid ${colors.border}`,
+    background: colors.background,
+    boxShadow: "0 4px 16px rgba(0,0,0,0.2)",
+  });
+  const input = document.createElement("textarea");
+  input.placeholder = "Your text after the quote";
+  input.rows = 3;
+  Object.assign(input.style, {
+    flex: "1",
+    resize: "vertical",
+    border: `1px solid ${colors.border}`,
+    borderRadius: "8px",
+    padding: "6px 8px",
+    background: "transparent",
+    color: colors.foreground,
+    font: "14px system-ui, sans-serif",
+    outline: "none",
+  });
+  const go = document.createElement("button");
+  go.textContent = "Go";
+  Object.assign(go.style, {
+    padding: "7px 16px",
+    borderRadius: "999px",
+    border: `1px solid ${colors.border}`,
+    background: colors.background,
+    color: colors.foreground,
+    font: "500 15px system-ui, sans-serif",
+    cursor: "pointer",
+  });
+  const close = () => {
+    box.remove();
+    document.removeEventListener("mousedown", outside, true);
+  };
+  const outside = (e: { target: unknown }) => {
+    if (!box.contains(e.target)) close();
+  };
+  const submit = () => {
+    const note = input.value.trim();
+    close();
+    onGo(note);
+  };
+  go.addEventListener("click", submit);
+  input.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") close();
+    else if (e.key === "Enter" && !e.shiftKey && !e.isComposing) {
+      e.preventDefault();
+      submit();
+    }
+  });
+  box.appendChild(input);
+  box.appendChild(go);
+  document.body.appendChild(box);
+  document.addEventListener("mousedown", outside, true);
+  input.focus();
+}
+
 // "Ask", "Quote", "Tell me more" and "Ask in new chat" buttons under text selected anywhere in the app (not in inputs or the Ask window).
 // agentId comes from the paseo-ask-pill-<id> marker the composer pill renders in the same agent panel;
-// "Ask in new chat" and "Quote" show only there; Quote puts the quoted selection into that agent's composer.
+// "Ask in new chat" and "Quote" show only there; Quote asks for a note in a small box, then puts the quoted
+// selection and the note into that agent's composer.
 export function watchSelection(
   colors: SelectionColors,
   quote: (text: string) => string,
@@ -197,7 +281,7 @@ export function watchSelection(
     const range = sel.getRangeAt(0);
     const node = range.commonAncestorContainer;
     const el = (node.tagName ? node : node.parentElement) as DomEl | null;
-    if (!el || el.closest("input, textarea, [contenteditable=true], #paseo-ask-window")) return;
+    if (!el || el.closest("input, textarea, [contenteditable=true], #paseo-ask-window, #paseo-ask-quote")) return;
     // Last line box = where the selection ends; the buttons sit just below its right end.
     const rects = Array.from(range.getClientRects()).filter((x) => x.width || x.height);
     const r = rects[rects.length - 1] ?? range.getBoundingClientRect();
@@ -233,7 +317,10 @@ export function watchSelection(
       buttons.push(b);
     };
     add("Ask", "Ask about the selection", () => onAsk(text, agentId));
-    if (composer) add("Quote", "Quote the selection in the agent's message", () => insertInto(composer, quote(text)));
+    if (composer)
+      add("Quote", "Quote the selection in the agent's message", () =>
+        notePopup(colors, { left: r.left, top: r.bottom + 4 }, (note) => insertInto(composer, quote(text) + note)),
+      );
     add("Tell me more", "Send the quoted selection with Tell me more to the agent", () => onMore(text, agentId));
     if (agentId) add("Ask in new chat", "Ask about the selection in a new chat forked from this agent", () => onNewChat(text, agentId));
     // Keep them on screen: pull in from the right edge, and put them above the end when there's no room below.
