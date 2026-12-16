@@ -201,14 +201,14 @@ export function holdSelection(): void {
 export const releaseSelection = () => void (isWeb && CSS?.highlights?.delete(HELD));
 
 // A small box under the selection for a note: Go (or Enter) sends, Insert only fills the composer; Escape or a click outside drops it.
-function notePopup(colors: SelectionColors, at: { left: number; top: number }, onGo: (note: string) => void, onInsert: (note: string) => void): void {
+function notePopup(colors: SelectionColors, at: { center: number; top: number }, onGo: (note: string) => void, onInsert: (note: string) => void): void {
   document.getElementById("paseo-ask-quote")?.remove();
   const box = document.createElement("div");
   box.id = "paseo-ask-quote";
   Object.assign(box.style, {
     position: "fixed",
     zIndex: "2147483647",
-    left: `${Math.max(8, Math.min(at.left, innerWidth - 568))}px`,
+    left: `${Math.max(8, Math.min(at.center - 280, innerWidth - 568))}px`,
     top: `${Math.max(8, Math.min(at.top, innerHeight - 260))}px`,
     width: "560px",
     padding: "14px",
@@ -360,7 +360,8 @@ export function watchSelection(
       add("Quote", "Quote the selection in the agent's message", () =>
         notePopup(
           colors,
-          { left: r.left, top: r.bottom + 4 },
+          // Centered under the whole selection, not its last line's start, so it doesn't drift right.
+          { center: (({ left, right }) => (left + right) / 2)(range.getBoundingClientRect()), top: r.bottom + 4 },
           (note) => (agentId ? onSend(quote(text) + note, agentId) : insertInto(composer, quote(text) + note)),
           (note) => insertInto(composer, quote(text) + note),
         ),
