@@ -142,7 +142,7 @@ function fakeClaude() {
         proc.writes.push(s);
         setTimeout(() => onLine(JSON.stringify({ type: "result", result: `re: ${JSON.parse(s).message.content}` })), 0);
       };
-      answer(input ?? "");
+      if (input) answer(input);
       onStdin?.({ write: answer, end: () => void setTimeout(() => resolve({ code: 0, stderr: "" }), 0), kill: () => ((proc.killed = true), resolve({ code: null, stderr: "" })) });
     });
   return { run, procs };
@@ -152,31 +152,45 @@ const sent = (s: string) => JSON.parse(s).message.content;
 test("a thread keeps its claude; model change, Clear and steer start a new one", async () => {
   const { run, procs } = fakeClaude();
   const { ask, dispose } = createAsk(run, "claude");
+  // Spares that never got a question don't count.
+  const used = () => procs.filter((x) => x.writes.length);
   const q1 = { role: "user" as const, text: "q1" };
   const a1 = await ask({ threadId: "t", turns: [q1] });
   assert.equal(a1.answer, "re: q1");
   const q2 = { role: "user" as const, text: "q2" };
   const turns2 = [q1, { role: "assistant" as const, text: a1.answer }, q2];
   assert.equal((await ask({ threadId: "t", turns: turns2 })).answer, "re: q2");
-  assert.equal(procs.length, 1, "follow-up reuses the process");
-  assert.equal(sent(procs[0].writes[1]), "q2", "only the new question is written");
+  assert.equal(used().length, 1, "follow-up reuses the process");
+  assert.equal(sent(used()[0].writes[1]), "q2", "only the new question is written");
 
   await ask({ threadId: "t", turns: [...turns2, { role: "assistant", text: "re: q2" }, { role: "user", text: "q3" }], model: "opus" });
-  assert.equal(procs.length, 2, "model change starts a new process");
-  assert.match(sent(procs[1].writes[0]), /Conversation so far/);
+  assert.equal(used().length, 2, "model change starts a new process");
+  assert.match(sent(used()[1].writes[0]), /Conversation so far/);
 
   await ask({ threadId: "t", turns: [{ role: "user", text: "fresh" }], model: "opus" });
-  assert.equal(procs.length, 3, "Clear starts a new process");
+  assert.equal(used().length, 3, "Clear starts a new process");
 
   const control: import("./ask.ts").Control = {};
   const p = ask({ threadId: "t", turns: [{ role: "user", text: "fresh" }, { role: "assistant", text: "re: fresh" }, { role: "user", text: "q" }], model: "opus" }, [], control);
   assert.equal(control.steer?.("more"), true);
   await p;
   await ask({ threadId: "t", turns: [{ role: "user", text: "x" }, { role: "assistant", text: "y" }, { role: "user", text: "z" }, { role: "assistant", text: "w" }, { role: "user", text: "v" }], model: "opus" });
-  assert.equal(procs.length, 4, "a steered process is not reused");
+  assert.equal(used().length, 4, "a steered process is not reused");
   dispose();
   await new Promise((r) => setTimeout(r, 5));
-  assert.ok(procs.every((x, i) => i < 3 || x.killed), "dispose kills the idle process");
+  assert.ok(procs.every((x) => x.killed || used().indexOf(x) < 3), "dispose kills the idle and spare processes");
+});
+
+test("a new thread takes the started spare and a fresh spare is started", async () => {
+  const { run, procs } = fakeClaude();
+  const asker = createAsk(run, "claude");
+  asker.warm("opus");
+  assert.equal(procs.length, 1);
+  assert.equal(procs[0].writes.length, 0, "a spare waits for its question");
+  assert.equal((await asker.ask({ threadId: "t", turns: [{ role: "user", text: "q" }], model: "opus" })).answer, "re: q");
+  assert.equal(sent(procs[0].writes[0]), "q", "the spare answers");
+  assert.equal(procs.length, 2, "a new spare replaces it");
+  asker.dispose();
 });
 
 test("unpolled finished jobs are dropped after an hour; steer gets file paths", async () => {

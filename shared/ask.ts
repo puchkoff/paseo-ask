@@ -39,6 +39,13 @@ export const askStart = defineRpc({
   output: z.object({ jobId: z.string() }),
 });
 
+// The window opened: start a claude for this model/effort ahead of the first question.
+export const askWarm = defineRpc({
+  name: "ask.warm",
+  input: z.object({ model: model.optional(), effort: z.enum(EFFORTS).optional() }),
+  output: z.object({}),
+});
+
 // ~20 MB per file as base64; websocket messages cap at 100 MB.
 export const MAX_FILE_BASE64 = 28_000_000;
 export const askUpload = defineRpc({
@@ -94,7 +101,7 @@ export function claudeEffortOf(agent: { provider: string; thinkingOptionId: stri
 export async function pollUntilDone<J extends { status: string }>(
   poll: () => Promise<J>,
   onPoll: (job: J) => void,
-  { everyMs = 500, giveUpMs = 60_000, now = Date.now, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)) } = {},
+  { everyMs = 250, giveUpMs = 60_000, now = Date.now, sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms)) } = {},
 ): Promise<J> {
   let lastOk = now();
   for (;;) {

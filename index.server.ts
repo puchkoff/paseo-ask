@@ -2,7 +2,7 @@ import type { PluginHandlerContext, PluginServerContext } from "@getpaseo/plugin
 import { createAsk, createJobs, saveUpload } from "./server/ask.ts";
 import { resolveBin, runLines } from "./server/exec.ts";
 import { agentContext } from "./shared/context.ts";
-import { askPoll, askStart, askSteer, askStop, askUpload } from "./shared/ask.ts";
+import { askPoll, askStart, askSteer, askStop, askUpload, askWarm } from "./shared/ask.ts";
 
 export default function contribute(server: PluginServerContext) {
   const asker = createAsk(runLines, resolveBin("claude"));
@@ -11,6 +11,7 @@ export default function contribute(server: PluginServerContext) {
   server.handle(askPoll, (input) => jobs.poll(input));
   server.handle(askSteer, (input) => jobs.steer(input));
   server.handle(askStop, (input) => jobs.stop(input));
+  server.handle(askWarm, ({ model, effort }) => (asker.warm(model, effort), {}));
   server.handle(askUpload, (input) => saveUpload(input));
   return asker.dispose;
 }

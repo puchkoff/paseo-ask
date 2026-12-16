@@ -2,7 +2,7 @@ import { type PluginHostProps, useAgent, useRpc } from "@getpaseo/plugin/client"
 import { Icon, Markdown, ScrollView, TextInput } from "@getpaseo/plugin/client/ui";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { ActivityIndicator, Image, Modal, Platform, Pressable, type TextStyle, type ScrollView as NativeScrollView, Text, View } from "react-native";
-import { type AskFile, askPoll, askStart, askSteer, askStop, askUpload, type Step, claudeEffortOf, claudeModelOf, MAX_FILE_BASE64, pollUntilDone, type Turn } from "../shared/ask.ts";
+import { type AskFile, askPoll, askStart, askSteer, askStop, askUpload, askWarm, type Step, claudeEffortOf, claudeModelOf, MAX_FILE_BASE64, pollUntilDone, type Turn } from "../shared/ask.ts";
 import { mixHex } from "../shared/color.ts";
 import { enterAction, sendAction } from "../shared/send.ts";
 import { type Session, sessionTitle, upsertSession } from "../shared/sessions.ts";
@@ -220,6 +220,8 @@ function AskBody({ theme }: PluginHostProps) {
   const agent = useAgent(agentId ?? "", (a) => ({ model: claudeModelOf(a), effort: claudeEffortOf(a) }));
   const model = agent?.model;
   const effort = agent?.effort;
+  const warm = useRpc(askWarm);
+  useEffect(() => void warm({ model, effort }).catch(() => {}), [model, effort]);
   const { draft } = useAskState();
   const setDraft = (d: string) => set({ draft: d });
   const [lightbox, setLightbox] = useState<string | null>(null);

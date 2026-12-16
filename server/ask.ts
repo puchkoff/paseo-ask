@@ -137,6 +137,21 @@ type Io = { write(s: string): void; end(): void; kill(): void };
 // after its turn and the last result wins; the next question gets a fresh process.
 export function createAsk(run: RunLines, claude: string) {
   const threads = new Map<string, Proc>();
+  // One idle, already started claude per model|effort: a new thread skips the ~1-2 s CLI startup.
+  const spares = new Map<string, Proc>();
+
+  function warm(model?: string, effort?: Effort) {
+    const key = `${model ?? ""}|${effort ?? ""}`;
+    if (spares.has(key)) return;
+    const p: Proc = { key, seen: 0, job: null, lastLine: "" };
+    spares.set(key, p);
+    p.idle = setTimeout(() => {
+      spares.delete(key);
+      retire(p);
+    }, IDLE_MS);
+    p.idle.unref();
+    launch(p, model, effort, "");
+  }
 
   const retire = (p: Proc) => {
     if (p.threadId && threads.get(p.threadId) === p) threads.delete(p.threadId);
@@ -202,6 +217,7 @@ export function createAsk(run: RunLines, claude: string) {
   }
 
   const exit = (p: Proc, error: string) => {
+    if (spares.get(p.key) === p) spares.delete(p.key);
     p.retired = true;
     retire(p);
     if (p.job) finish(p, p.job, error);
@@ -215,7 +231,13 @@ export function createAsk(run: RunLines, claude: string) {
       if (old && !old.job && !reuse) retire(old);
       // A busy thread (a second window asking at once) gets a one-off process.
       const keep = threadId && !old?.job ? threadId : undefined;
-      const p: Proc = reuse ? old : { threadId: keep, key, seen: turns.length - 1, job: null, lastLine: "" };
+      const spare = reuse ? undefined : spares.get(key);
+      if (spare) {
+        spares.delete(key);
+        clearTimeout(spare.idle);
+        Object.assign(spare, { threadId: keep, seen: turns.length - 1 });
+      }
+      const p: Proc = reuse ? old : (spare ?? { threadId: keep, key, seen: turns.length - 1, job: null, lastLine: "" });
       const job: Turning = {
         steps,
         control,
@@ -244,7 +266,9 @@ export function createAsk(run: RunLines, claude: string) {
         return;
       }
       if (keep) threads.set(keep, p);
-      launch(p, model, effort, userMessage(context + transcript(turns)));
+      if (spare) p.io?.write(userMessage(context + transcript(turns)));
+      else launch(p, model, effort, userMessage(context + transcript(turns)));
+      warm(model, effort);
     });
   }
 
@@ -254,9 +278,14 @@ export function createAsk(run: RunLines, claude: string) {
       clearTimeout(p.idle);
       p.io?.kill();
     }
+    for (const p of spares.values()) {
+      clearTimeout(p.idle);
+      p.io?.kill();
+    }
     threads.clear();
+    spares.clear();
   };
-  return { ask, dispose };
+  return { ask, warm, dispose };
 }
 
 type Job =
