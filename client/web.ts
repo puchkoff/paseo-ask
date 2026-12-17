@@ -23,7 +23,8 @@ type DomButton = {
   offsetHeight: number;
   style: Record<string, string>;
   setAttribute(name: string, value: string): void;
-  addEventListener(type: "mousedown" | "click", fn: (e: { preventDefault(): void; stopPropagation(): void }) => void): void;
+  addEventListener(type: "mousedown" | "click" | "mouseenter" | "mouseleave", fn: (e: { preventDefault(): void; stopPropagation(): void }) => void): void;
+  getBoundingClientRect(): DomRect;
   remove(): void;
 };
 type DomBox = { id: string; style: Record<string, string>; appendChild(el: DomButton | DomTextarea | DomBox): void; contains(node: unknown): boolean; remove(): void };
@@ -442,7 +443,33 @@ export function watchSelection(
 ): () => void {
   if (!isWeb) return () => {};
   let buttons: DomButton[] = [];
+  // Electron shows no native title tooltip, so hover draws its own label under the button.
+  let tip: DomBox | null = null;
+  const hideTip = () => (tip?.remove(), (tip = null));
+  const showTip = (b: DomButton, text: string) => {
+    hideTip();
+    const t = document.createElement("div");
+    t.id = "paseo-ask-tip";
+    (t as unknown as { textContent: string }).textContent = text;
+    const r = b.getBoundingClientRect();
+    Object.assign(t.style, {
+      position: "fixed",
+      zIndex: "2147483647",
+      left: `${Math.max(8, Math.min(r.left, innerWidth - 268))}px`,
+      top: `${r.bottom + 6}px`,
+      maxWidth: "260px",
+      padding: "5px 9px",
+      borderRadius: "6px",
+      background: colors.foreground,
+      color: colors.background,
+      font: "13px system-ui, sans-serif",
+      pointerEvents: "none",
+    });
+    document.body.appendChild(t);
+    tip = t;
+  };
   const hide = () => {
+    hideTip();
     for (const b of buttons) b.remove();
     buttons = [];
   };
@@ -475,18 +502,19 @@ export function watchSelection(
       const b = document.createElement("button");
       b.textContent = icon;
       b.setAttribute("aria-label", aria);
-      b.setAttribute("title", aria);
+      b.addEventListener("mouseenter", () => showTip(b, aria));
+      b.addEventListener("mouseleave", hideTip);
       Object.assign(b.style, {
         position: "fixed",
         zIndex: "2147483647",
-        width: "34px",
-        height: "34px",
+        width: "42px",
+        height: "42px",
         padding: "0",
         borderRadius: "999px",
         border: `1px solid ${colors.border}`,
         background: colors.background,
         color: colors.foreground,
-        font: "500 17px system-ui, sans-serif",
+        font: "500 21px system-ui, sans-serif",
         boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
         cursor: "pointer",
       });
