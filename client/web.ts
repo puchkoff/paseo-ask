@@ -313,7 +313,8 @@ function pin(icon: any, block: any, row: DomRect | undefined): void {
   // In the right margin like a footnote: past a whole table, not the cell, so it never covers the next column.
   const right = (block.closest("table") ?? block).getBoundingClientRect().right;
   icon.style.left = `${Math.min(right + 8, view.right - 48, innerWidth - 48)}px`;
-  icon.style.top = `${row.top + (row.height - 40) / 2}px`;
+  // Raised above the line like a footnote mark, so it covers less text.
+  icon.style.top = `${row.top - 18}px`;
 }
 
 function findQuote(mark: QuoteMark): any {
