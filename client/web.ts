@@ -56,6 +56,7 @@ declare const document: {
   removeEventListener(type: DocEvent, fn: (e: any) => void, capture?: boolean): void;
 };
 declare function getSelection(): DomSelection | null;
+declare function getComputedStyle(el: unknown): { overflowY: string };
 declare const CSS: { highlights?: { set(name: string, h: unknown): void; delete(name: string): void } } | undefined;
 declare class Highlight {
   constructor(range: unknown);
@@ -285,6 +286,102 @@ function notePopup(colors: SelectionColors, at: { center: number; top: number },
   input.focus();
 }
 
+// A 💬 marker right of quoted source text; a click scrolls to the newest chat message carrying that quote.
+// The page's DOM types are hand-declared above, so this block goes through any.
+type QuoteMark = { range: any; text: string; icon: any };
+const marks: QuoteMark[] = [];
+let markTimer: ReturnType<typeof setInterval> | null = null;
+const dom = () => document as any;
+
+function scrollerOf(el: any): any {
+  for (let n = el?.parentElement; n; n = n.parentElement) {
+    const o = getComputedStyle(n).overflowY;
+    if ((o === "auto" || o === "scroll") && n.scrollHeight > n.clientHeight) return n;
+  }
+  return null;
+}
+
+function placeMarks(): void {
+  for (let i = marks.length - 1; i >= 0; i--) {
+    const { range, icon } = marks[i];
+    const start = range.startContainer;
+    if (!start?.isConnected) {
+      icon.style.display = "none";
+      continue;
+    }
+    const host = (start.nodeType === 1 ? start : start.parentElement) as any;
+    const block = host.closest("p, li, pre, blockquote, td, h1, h2, h3, h4, h5, h6, div") ?? host;
+    const rects = Array.from(range.getClientRects() as ArrayLike<DomRect>).filter((x) => x.width || x.height);
+    const first = rects[0];
+    const b = block.getBoundingClientRect();
+    const view = scrollerOf(block)?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight };
+    if (!first || first.top < view.top || first.bottom > view.bottom) {
+      icon.style.display = "none";
+      continue;
+    }
+    icon.style.display = "flex";
+    icon.style.left = `${Math.min(b.right + 6, innerWidth - 30)}px`;
+    icon.style.top = `${first.top + (first.height - 22) / 2}px`;
+  }
+}
+
+function goToQuote(mark: QuoteMark): void {
+  const lines = mark.text.split("\n").map((l) => l.trim()).filter(Boolean);
+  const probe = (lines[0] ?? "").slice(0, 80);
+  if (!probe) return;
+  const src = mark.range.commonAncestorContainer;
+  const hits = (Array.from(dom().querySelectorAll("blockquote")) as any[]).filter(
+    (q) => q.textContent?.includes(probe) && !q.contains(src) && !q.closest("#paseo-ask-window"),
+  );
+  // User messages may show "> text" as plain text, not a blockquote: then the innermost element holding it.
+  const plain = (Array.from(dom().querySelectorAll("p, span, div")) as any[]).filter(
+    (el) => el.textContent?.includes(`> ${probe}`) && !el.contains(src) && !el.closest("#paseo-ask-window, #paseo-ask-quote") &&
+      !Array.from(el.children as ArrayLike<any>).some((c) => c.textContent?.includes(`> ${probe}`)),
+  );
+  const target = hits[hits.length - 1] ?? plain[plain.length - 1];
+  if (!target) return;
+  target.scrollIntoView({ behavior: "smooth", block: "center" });
+  const prev = target.style.outline;
+  target.style.outline = "2px solid #f59e0b";
+  target.style.outlineOffset = "2px";
+  setTimeout(() => (target.style.outline = prev), 1500);
+}
+
+function addQuoteMark(range: any, text: string, colors: SelectionColors): void {
+  const icon = dom().createElement("button");
+  icon.textContent = "💬";
+  icon.setAttribute("title", "Go to the quote in the chat (right-click to remove)");
+  Object.assign(icon.style, {
+    position: "fixed",
+    zIndex: "2147483646",
+    width: "22px",
+    height: "22px",
+    padding: "0",
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: "6px",
+    border: `1px solid ${colors.border}`,
+    background: colors.background,
+    font: "12px system-ui, sans-serif",
+    cursor: "pointer",
+  });
+  const mark: QuoteMark = { range: range.cloneRange(), text, icon };
+  icon.addEventListener("mousedown", (e: any) => e.preventDefault());
+  icon.addEventListener("click", () => goToQuote(mark));
+  icon.addEventListener("contextmenu", (e: any) => {
+    e.preventDefault();
+    icon.remove();
+    marks.splice(marks.indexOf(mark), 1);
+  });
+  dom().body.appendChild(icon);
+  marks.push(mark);
+  placeMarks();
+  if (!markTimer) {
+    dom().addEventListener("scroll", placeMarks, true);
+    markTimer = setInterval(placeMarks, 400);
+  }
+}
+
 // "Ask", "Quote", "Tell me more" and "Ask in new chat" buttons under text selected anywhere in the app (not in inputs or the Ask window).
 // agentId comes from the paseo-ask-pill-<id> marker the composer pill renders in the same agent panel;
 // "Ask in new chat" and "Quote" show only there; Quote asks for a note in a small box, then puts the quoted
@@ -362,8 +459,8 @@ export function watchSelection(
           colors,
           // Centered under the whole selection, not its last line's start, so it doesn't drift right.
           { center: (({ left, right }) => (left + right) / 2)(range.getBoundingClientRect()), top: r.bottom + 4 },
-          (note) => (agentId ? onSend(quote(text) + note, agentId) : insertInto(composer, quote(text) + note)),
-          (note) => insertInto(composer, quote(text) + note),
+          (note) => (addQuoteMark(range, text, colors), agentId ? onSend(quote(text) + note, agentId) : insertInto(composer, quote(text) + note)),
+          (note) => (addQuoteMark(range, text, colors), insertInto(composer, quote(text) + note)),
         ),
       );
     add("Tell me more", "Send the quoted selection with Tell me more to the agent", () => (releaseSelection(), onMore(text, agentId)));
