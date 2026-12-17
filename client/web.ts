@@ -427,7 +427,7 @@ function addQuoteMark(range: any, text: string): void {
   }
 }
 
-// "Ask", "Quote", "Tell me more" and "Ask in new chat" buttons under text selected anywhere in the app (not in inputs or the Ask window).
+// Ask, Ask in side panel, Quote, Tell me more and Ask in new chat icon buttons under text selected anywhere in the app (not in inputs or the Ask window).
 // agentId comes from the paseo-ask-pill-<id> marker the composer pill renders in the same agent panel;
 // "Ask in new chat" and "Quote" show only there; Quote asks for a note in a small box, then puts the quoted
 // selection and the note into that agent's composer.
@@ -438,6 +438,7 @@ export function watchSelection(
   onNewChat: (text: string, agentId: string) => void,
   onMore: (text: string, agentId: string | null) => void,
   onSend: (message: string, agentId: string) => void,
+  onSide: (text: string, agentId: string) => void,
 ): () => void {
   if (!isWeb) return () => {};
   let buttons: DomButton[] = [];
@@ -469,19 +470,23 @@ export function watchSelection(
     const marker = markerOf(el);
     const agentId = marker ? marker.id.slice("paseo-ask-pill-".length) : null;
     const composer = composerOf(marker);
-    const add = (label: string, aria: string, onClick: () => void) => {
+    // Icon-only round buttons; the tooltip names each one.
+    const add = (icon: string, aria: string, onClick: () => void) => {
       const b = document.createElement("button");
-      b.textContent = label;
+      b.textContent = icon;
       b.setAttribute("aria-label", aria);
+      b.setAttribute("title", aria);
       Object.assign(b.style, {
         position: "fixed",
         zIndex: "2147483647",
-        padding: "7px 16px",
+        width: "34px",
+        height: "34px",
+        padding: "0",
         borderRadius: "999px",
         border: `1px solid ${colors.border}`,
         background: colors.background,
         color: colors.foreground,
-        font: "500 15px system-ui, sans-serif",
+        font: "500 17px system-ui, sans-serif",
         boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
         cursor: "pointer",
       });
@@ -497,9 +502,10 @@ export function watchSelection(
       document.body.appendChild(b);
       buttons.push(b);
     };
-    add("Ask", "Ask about the selection", () => onAsk(text, agentId));
+    add("?", "Ask about the selection", () => onAsk(text, agentId));
+    if (agentId) add("◧", "Ask about the selection in the side panel", () => onSide(text, agentId));
     if (composer)
-      add("Quote", "Quote the selection in the agent's message", () =>
+      add("❝", "Quote the selection in the agent's message", () =>
         notePopup(
           colors,
           // Centered under the whole selection, not its last line's start, so it doesn't drift right.
@@ -508,8 +514,8 @@ export function watchSelection(
           (note) => (addQuoteMark(range, text), insertInto(composer, quote(text) + note)),
         ),
       );
-    add("Tell me more", "Send the quoted selection with Tell me more to the agent", () => (releaseSelection(), onMore(text, agentId)));
-    if (agentId) add("Ask in new chat", "Ask about the selection in a new chat forked from this agent", () => onNewChat(text, agentId));
+    add("⋯", "Tell me more: send the quoted selection with Tell me more to the agent", () => (releaseSelection(), onMore(text, agentId)));
+    if (agentId) add("⑂", "Ask in new chat: ask about the selection in a new chat forked from this agent", () => onNewChat(text, agentId));
     // Keep them on screen: pull in from the right edge, and put them above the end when there's no room below.
     const gap = 6;
     const width = buttons.reduce((w, b) => w + b.offsetWidth, gap * (buttons.length - 1));

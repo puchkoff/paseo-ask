@@ -62,6 +62,7 @@ function AskItem(props: PluginSidebarItemProps) {
           else show(null, "", msg);
         },
         (message, agentId) => void sendToAgent(agentId, message),
+        (text, agentId) => show(agentId, quote(text), "", undefined, true),
       ),
     [c.surface0, c.foreground, c.border],
   );
@@ -70,7 +71,7 @@ function AskItem(props: PluginSidebarItemProps) {
 
 // Set by contribute: opens Ask where Settings → Ask says. The side panel needs a workspace;
 // without one (a selection outside an agent) it falls back to the window.
-let show: (agentId: string | null, seed?: string, send?: string, workspaceId?: string | null) => void = (agentId, seed) => openAsk(agentId, seed);
+let show: (agentId: string | null, seed?: string, send?: string, workspaceId?: string | null, forceSide?: boolean) => void = (agentId, seed) => openAsk(agentId, seed);
 // Set by contribute: posts text to agentId's chat as a user message.
 let sendToAgent: (agentId: string, text: string) => Promise<void> = async () => {};
 // Set by contribute: a new agent in agentId's workspace, with its chat history (like Paseo's Fork), asked question.
@@ -87,8 +88,8 @@ function OpenAgent({ params, navigation }: PluginScreenProps) {
 export default function contribute(client: PluginClientContext) {
   // Workspace of each agent, for a selection in an agent panel.
   const workspaceOf = new Map<string, string>();
-  show = (agentId, seed = "", send = "", workspaceId = agentId ? workspaceOf.get(agentId) : null) => {
-    const side = askMode() === "side" && !!workspaceId;
+  show = (agentId, seed = "", send = "", workspaceId = agentId ? workspaceOf.get(agentId) : null, forceSide = false) => {
+    const side = (forceSide || askMode() === "side") && !!workspaceId;
     openAsk(agentId, seed, send, !side);
     if (side && workspaceId) client.openPanel("ask", { workspaceId, location: "explorer" });
   };
