@@ -531,7 +531,6 @@ export function watchSelection(
       buttons.push(b);
     };
     add("?", "Ask about the selection", () => onAsk(text, agentId));
-    if (agentId) add("◧", "Ask about the selection in the side panel", () => onSide(text, agentId));
     if (composer)
       add("❝", "Quote the selection in the agent's message", () =>
         notePopup(
@@ -544,6 +543,7 @@ export function watchSelection(
       );
     add("⋯", "Tell me more: send the quoted selection with Tell me more to the agent", () => (releaseSelection(), onMore(text, agentId)));
     if (agentId) add("⑂", "Ask in new chat: ask about the selection in a new chat forked from this agent", () => onNewChat(text, agentId));
+    if (agentId) add("◧", "Ask about the selection in the side panel", () => onSide(text, agentId));
     // Keep them on screen: pull in from the right edge, and put them above the end when there's no room below.
     const gap = 6;
     const width = buttons.reduce((w, b) => w + b.offsetWidth, gap * (buttons.length - 1));
