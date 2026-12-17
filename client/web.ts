@@ -287,7 +287,7 @@ function notePopup(colors: SelectionColors, at: { center: number; top: number },
 }
 
 // A 💬 marker right of quoted source text jumps to the newest chat message carrying that quote;
-// a ↩ marker right of that message jumps back. The page's DOM types are hand-declared above, so this block goes through any.
+// a ⤴ marker right of that message jumps back. The page's DOM types are hand-declared above, so this block goes through any.
 type QuoteMark = { range: any; text: string; icon: any; back: any; target: any; searched: number };
 const marks: QuoteMark[] = [];
 let markTimer: ReturnType<typeof setInterval> | null = null;
@@ -384,10 +384,10 @@ function markIcon(label: string, title: string): any {
     alignItems: "center",
     justifyContent: "center",
     borderRadius: "8px",
-    border: "2px solid #ea580c",
-    background: "#f97316",
-    color: "#fff",
-    boxShadow: "0 2px 8px rgba(245,158,11,0.5)",
+    border: "1.5px solid #f97316",
+    background: "#fff",
+    color: "#ea580c",
+    boxShadow: "0 2px 8px rgba(0,0,0,0.15)",
     font: "22px system-ui, sans-serif",
     cursor: "pointer",
   });
@@ -401,7 +401,7 @@ function addQuoteMark(range: any, text: string): void {
     range: range.cloneRange(),
     text,
     icon: markIcon("💬", "Go to the quote in the chat (right-click to remove)"),
-    back: markIcon("↩", "Back to where this was quoted from (right-click to remove)"),
+    back: markIcon("⤴", "Back to where this was quoted from (right-click to remove)"),
     target: null,
     searched: 0,
   };
