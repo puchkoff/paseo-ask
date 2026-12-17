@@ -320,8 +320,8 @@ function placeMarks(): void {
       continue;
     }
     icon.style.display = "flex";
-    icon.style.left = `${Math.min(b.right + 6, innerWidth - 40)}px`;
-    icon.style.top = `${first.top + (first.height - 32) / 2}px`;
+    icon.style.left = `${Math.min(b.right + 6, innerWidth - 48)}px`;
+    icon.style.top = `${first.top + (first.height - 40) / 2}px`;
   }
 }
 
@@ -354,16 +354,16 @@ function addQuoteMark(range: any, text: string, colors: SelectionColors): void {
   Object.assign(icon.style, {
     position: "fixed",
     zIndex: "2147483646",
-    width: "32px",
-    height: "32px",
+    width: "40px",
+    height: "40px",
     padding: "0",
     alignItems: "center",
     justifyContent: "center",
     borderRadius: "8px",
-    border: "2px solid #f59e0b",
-    background: "#fef3c7",
+    border: "2px solid #ea580c",
+    background: "#f97316",
     boxShadow: "0 2px 8px rgba(245,158,11,0.5)",
-    font: "18px system-ui, sans-serif",
+    font: "22px system-ui, sans-serif",
     cursor: "pointer",
   });
   const mark: QuoteMark = { range: range.cloneRange(), text, icon };
