@@ -286,9 +286,9 @@ function notePopup(colors: SelectionColors, at: { center: number; top: number },
   input.focus();
 }
 
-// A 💬 marker right of quoted source text; a click scrolls to the newest chat message carrying that quote.
-// The page's DOM types are hand-declared above, so this block goes through any.
-type QuoteMark = { range: any; text: string; icon: any };
+// A 💬 marker right of quoted source text jumps to the newest chat message carrying that quote;
+// a ↩ marker right of that message jumps back. The page's DOM types are hand-declared above, so this block goes through any.
+type QuoteMark = { range: any; text: string; icon: any; back: any; target: any; searched: number };
 const marks: QuoteMark[] = [];
 let markTimer: ReturnType<typeof setInterval> | null = null;
 const dom = () => document as any;
@@ -301,34 +301,22 @@ function scrollerOf(el: any): any {
   return null;
 }
 
-function placeMarks(): void {
-  for (let i = marks.length - 1; i >= 0; i--) {
-    const { range, icon } = marks[i];
-    const start = range.startContainer;
-    if (!start?.isConnected) {
-      icon.style.display = "none";
-      continue;
-    }
-    const host = (start.nodeType === 1 ? start : start.parentElement) as any;
-    const block = host.closest("p, li, pre, blockquote, td, h1, h2, h3, h4, h5, h6, div") ?? host;
-    const rects = Array.from(range.getClientRects() as ArrayLike<DomRect>).filter((x) => x.width || x.height);
-    const first = rects[0];
-    const b = block.getBoundingClientRect();
-    const view = scrollerOf(block)?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight };
-    if (!first || first.top < view.top || first.bottom > view.bottom) {
-      icon.style.display = "none";
-      continue;
-    }
-    icon.style.display = "flex";
-    icon.style.left = `${Math.min(b.right + 6, innerWidth - 48)}px`;
-    icon.style.top = `${first.top + (first.height - 40) / 2}px`;
+// Shows icon at the right of block, level with row, only while row is inside its scroll view.
+function pin(icon: any, block: any, row: DomRect | undefined): void {
+  const view = scrollerOf(block)?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight };
+  if (!row || row.top < view.top || row.bottom > view.bottom) {
+    icon.style.display = "none";
+    return;
   }
+  icon.style.display = "flex";
+  icon.style.left = `${Math.min(block.getBoundingClientRect().right + 6, innerWidth - 48)}px`;
+  icon.style.top = `${row.top + (row.height - 40) / 2}px`;
 }
 
-function goToQuote(mark: QuoteMark): void {
+function findQuote(mark: QuoteMark): any {
   const lines = mark.text.split("\n").map((l) => l.trim()).filter(Boolean);
   const probe = (lines[0] ?? "").slice(0, 80);
-  if (!probe) return;
+  if (!probe) return null;
   const src = mark.range.commonAncestorContainer;
   const hits = (Array.from(dom().querySelectorAll("blockquote")) as any[]).filter(
     (q) => q.textContent?.includes(probe) && !q.contains(src) && !q.closest("#paseo-ask-window"),
@@ -338,19 +326,55 @@ function goToQuote(mark: QuoteMark): void {
     (el) => el.textContent?.includes(`> ${probe}`) && !el.contains(src) && !el.closest("#paseo-ask-window, #paseo-ask-quote") &&
       !Array.from(el.children as ArrayLike<any>).some((c) => c.textContent?.includes(`> ${probe}`)),
   );
-  const target = hits[hits.length - 1] ?? plain[plain.length - 1];
-  if (!target) return;
-  target.scrollIntoView({ behavior: "smooth", block: "center" });
-  const prev = target.style.outline;
-  target.style.outline = "2px solid #f59e0b";
-  target.style.outlineOffset = "2px";
-  setTimeout(() => (target.style.outline = prev), 1500);
+  return hits[hits.length - 1] ?? plain[plain.length - 1] ?? null;
 }
 
-function addQuoteMark(range: any, text: string, colors: SelectionColors): void {
+// The target is cached; a lost one is searched again at most every 2 s, since the search walks the page.
+function targetOf(mark: QuoteMark, force = false): any {
+  if (mark.target?.isConnected) return mark.target;
+  if (!force && Date.now() - mark.searched < 2000) return null;
+  mark.searched = Date.now();
+  return (mark.target = findQuote(mark));
+}
+
+function flash(el: any): void {
+  el.scrollIntoView({ behavior: "smooth", block: "center" });
+  const prev = el.style.outline;
+  el.style.outline = "2px solid #f59e0b";
+  el.style.outlineOffset = "2px";
+  setTimeout(() => (el.style.outline = prev), 1500);
+}
+
+function placeMarks(): void {
+  for (const mark of marks) {
+    const start = mark.range.startContainer;
+    if (start?.isConnected) {
+      const host = (start.nodeType === 1 ? start : start.parentElement) as any;
+      const block = host.closest("p, li, pre, blockquote, td, h1, h2, h3, h4, h5, h6, div") ?? host;
+      pin(mark.icon, block, Array.from(mark.range.getClientRects() as ArrayLike<DomRect>).find((x) => x.width || x.height));
+    } else mark.icon.style.display = "none";
+    const t = targetOf(mark);
+    if (t) pin(mark.back, t, t.getBoundingClientRect());
+    else mark.back.style.display = "none";
+  }
+}
+
+function goToQuote(mark: QuoteMark): void {
+  const t = targetOf(mark, true);
+  if (t) flash(t);
+}
+
+function goToSource(mark: QuoteMark): void {
+  const start = mark.range.startContainer;
+  if (!start?.isConnected) return;
+  const host = (start.nodeType === 1 ? start : start.parentElement) as any;
+  flash(host.closest("p, li, pre, blockquote, td, h1, h2, h3, h4, h5, h6") ?? host);
+}
+
+function markIcon(label: string, title: string): any {
   const icon = dom().createElement("button");
-  icon.textContent = "💬";
-  icon.setAttribute("title", "Go to the quote in the chat (right-click to remove)");
+  icon.textContent = label;
+  icon.setAttribute("title", title);
   Object.assign(icon.style, {
     position: "fixed",
     zIndex: "2147483646",
@@ -362,19 +386,35 @@ function addQuoteMark(range: any, text: string, colors: SelectionColors): void {
     borderRadius: "8px",
     border: "2px solid #ea580c",
     background: "#f97316",
+    color: "#fff",
     boxShadow: "0 2px 8px rgba(245,158,11,0.5)",
     font: "22px system-ui, sans-serif",
     cursor: "pointer",
   });
-  const mark: QuoteMark = { range: range.cloneRange(), text, icon };
   icon.addEventListener("mousedown", (e: any) => e.preventDefault());
-  icon.addEventListener("click", () => goToQuote(mark));
-  icon.addEventListener("contextmenu", (e: any) => {
-    e.preventDefault();
-    icon.remove();
-    marks.splice(marks.indexOf(mark), 1);
-  });
   dom().body.appendChild(icon);
+  return icon;
+}
+
+function addQuoteMark(range: any, text: string): void {
+  const mark: QuoteMark = {
+    range: range.cloneRange(),
+    text,
+    icon: markIcon("💬", "Go to the quote in the chat (right-click to remove)"),
+    back: markIcon("↩", "Back to where this was quoted from (right-click to remove)"),
+    target: null,
+    searched: 0,
+  };
+  mark.icon.addEventListener("click", () => goToQuote(mark));
+  mark.back.addEventListener("click", () => goToSource(mark));
+  const remove = (e: any) => {
+    e.preventDefault();
+    mark.icon.remove();
+    mark.back.remove();
+    marks.splice(marks.indexOf(mark), 1);
+  };
+  mark.icon.addEventListener("contextmenu", remove);
+  mark.back.addEventListener("contextmenu", remove);
   marks.push(mark);
   placeMarks();
   if (!markTimer) {
@@ -460,8 +500,8 @@ export function watchSelection(
           colors,
           // Centered under the whole selection, not its last line's start, so it doesn't drift right.
           { center: (({ left, right }) => (left + right) / 2)(range.getBoundingClientRect()), top: r.bottom + 4 },
-          (note) => (addQuoteMark(range, text, colors), agentId ? onSend(quote(text) + note, agentId) : insertInto(composer, quote(text) + note)),
-          (note) => (addQuoteMark(range, text, colors), insertInto(composer, quote(text) + note)),
+          (note) => (addQuoteMark(range, text), agentId ? onSend(quote(text) + note, agentId) : insertInto(composer, quote(text) + note)),
+          (note) => (addQuoteMark(range, text), insertInto(composer, quote(text) + note)),
         ),
       );
     add("Tell me more", "Send the quoted selection with Tell me more to the agent", () => (releaseSelection(), onMore(text, agentId)));
