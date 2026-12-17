@@ -303,13 +303,16 @@ function scrollerOf(el: any): any {
 
 // Shows icon at the right of block, level with row, only while row is inside its scroll view.
 function pin(icon: any, block: any, row: DomRect | undefined): void {
-  const view = scrollerOf(block)?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight };
+  const scroller = scrollerOf(block);
+  const view = scroller?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight, right: innerWidth };
   if (!row || row.top < view.top || row.bottom > view.bottom) {
     icon.style.display = "none";
     return;
   }
   icon.style.display = "flex";
-  icon.style.left = `${Math.min(block.getBoundingClientRect().right + 6, innerWidth - 48)}px`;
+  // In the right margin like a footnote: past a whole table, not the cell, so it never covers the next column.
+  const right = (block.closest("table") ?? block).getBoundingClientRect().right;
+  icon.style.left = `${Math.min(right + 8, view.right - 48, innerWidth - 48)}px`;
   icon.style.top = `${row.top + (row.height - 40) / 2}px`;
 }
 
