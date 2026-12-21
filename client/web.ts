@@ -306,7 +306,9 @@ function scrollerOf(el: any): any {
 function pin(icon: any, block: any, row: DomRect | undefined): void {
   const scroller = scrollerOf(block);
   const view = scroller?.getBoundingClientRect() ?? { top: 0, bottom: innerHeight, right: innerWidth };
-  if (!row || row.top < view.top || row.bottom > view.bottom) {
+  // A hidden panel keeps its nodes connected but reports all-zero rects, which would park the icon at the window corner.
+  const hidden = !row || (!row.width && !row.height) || !block.getClientRects().length;
+  if (hidden || row.top < view.top || row.bottom > view.bottom) {
     icon.style.display = "none";
     return;
   }
