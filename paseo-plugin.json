@@ -1,7 +1,7 @@
 {
   "id": "paseo-ask",
   "name": "Ask",
-  "description": "A floating window for quick questions and /btw, answered by Claude on the daemon.",
+  "description": "Ask a quick side question in a floating window, answered by Claude Code on the daemon machine.",
   "icon": "assets/icon.png",
   "media": [
     "assets/screenshot-overlay.png",

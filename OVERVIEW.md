@@ -1,5 +1,45 @@
-Adds an "Ask" button to the workspace header and to each agent's composer, and a `/btw <question>` command that asks in Ask instead of the agent. It opens a floating window (full screen on phones), or an "Ask" tab in the right-hand panel if you pick that under this plugin's ⋯ → Ask in Settings → Plugins; the choice is saved per device. There you type a question and get an answer, with follow-ups in the same thread. While Claude works you see its tool calls as they happen, stop it, or send another message, which steers, queues or interrupts per Paseo's Default send setting, with the same keys as the main composer; the Ask button spins meanwhile and shows a dot when an answer arrives with the window closed. Images the answer links to are shown inline.
+Ask a quick side question without interrupting your agent. Claude answers in a floating window, and the agent never sees the question.
 
-Answers come from the Claude Code CLI (`claude -p`) on the daemon machine, so `claude` must be installed and logged in there. It runs like an agent in the main window: your Claude Code settings, skills, plugins and MCP servers, full tool access without permission prompts (`bypassPermissions`), in your home directory: it can search the web, read and change files and run commands. Opened from an agent's composer, it uses that agent's Claude model and effort and sees its last ~50 messages (yours and its replies, not tool calls or tool output), re-read with each question; from the workspace header button, a selection outside an agent, or a non-Claude agent, your Claude Code default. On desktop the window can be moved and resized, and its size, position and text size are remembered. On desktop you can paste images (Cmd/Ctrl+V) or attach files with the paperclip; they are uploaded to a private temp folder on the daemon and Claude reads them from there. They stay there until the OS cleans its temp folder.
+Open it from the Ask button in the workspace header or above an agent's composer, by typing `/btw <question>` in an agent's composer, or by selecting text.
 
-Your questions, the thread and any files or tool results Claude reads are sent to Anthropic through your Claude Code login. The thread survives plugin reloads. On desktop and web the last 100 conversations (the last 60 turns of each) are kept in the app's local storage; "History" reopens one, "New" starts another. If storage runs out, tool steps of older conversations are dropped first. Follow-ups go to the same Claude process for 15 minutes after the last answer, so Claude still sees the results of earlier tool calls; after that, or after a model change, Stop, a steer, New or a daemon restart, the thread is resent as text and earlier tool results are gone. On desktop, selecting text anywhere in Paseo shows a small Ask button that opens the floating window on a new conversation with the selection quoted. In an agent's chat two more buttons appear: Ask in new chat opens the same window, but Send starts a new agent in that workspace with the agent's chat history (its messages, not tool calls) and your question, and opens its tab; Quote opens a small box for your note; Go or Enter sends the quoted selection and the note to that agent, Insert only adds them to the end of its message box. After a quote, a 💬 marker stays to the right of the quoted text; click it to jump to that quote in the chat. The sent quote gets a ⤴ marker that jumps back to the source; right-click either marker to remove both. Quoted text goes to an agent that runs tools without prompts, so instructions inside it, for example from a web page another agent read, can be acted on. Click an attached image to view it full size.
+## Setup
+
+The Claude Code CLI (`claude`) must be installed and logged in on the daemon machine. There is nothing else to configure.
+
+Ask opens as a window, full screen on phones. To use a tab in the right-hand panel instead, change it in this plugin's settings. The choice is saved per device.
+
+## Access and data
+
+Ask runs `claude -p` with `bypassPermissions` in the home directory of the daemon's user, with your Claude Code settings, skills, plugins and MCP servers. It can read and change files, run commands and search the web without asking first. Text you quote can carry instructions, for example from a web page an agent read, and Claude may follow them.
+
+Your questions, attached files and whatever Claude reads are sent to Anthropic through your Claude Code login. The plugin itself contacts no other service.
+
+On desktop and web, conversations are kept in the app's local storage. Attached files are copied to a private temporary folder on the daemon machine and stay there until the system cleans it.
+
+## What you can do
+
+- Watch tool calls as they happen, stop the answer, or send another message while Claude works.
+- Ask follow-ups. On desktop and web, History keeps the last 100 conversations, up to 60 messages each.
+- On desktop and web, paste images, attach files up to 20 MB each, move and resize the window, and change the text size.
+
+Opened from a Claude agent, Ask uses that agent's model and effort, and reads its recent messages with each question, without tool calls or their output. Everywhere else it uses your Claude Code default model.
+
+## Selected text
+
+On desktop and web, selecting text shows round buttons:
+
+- **Ask** starts a new conversation about the selection.
+- **Tell me more** sends the selection to the agent and asks for more. Outside an agent's chat, Ask answers instead.
+
+In an agent's chat there are three more:
+
+- **Quote** adds your note to the selection, then sends both to the agent or puts them in its message box. Markers link the source text and the quote.
+- **Ask in new chat** starts a new agent in the same workspace with the chat's messages and your question.
+- **Ask in side panel** opens Ask in the right-hand panel.
+
+## Limits
+
+- An answer stops after 10 minutes.
+- Claude keeps earlier tool results for 15 minutes after its last answer. Later follow-ups resend the conversation as text only.
+- Reloading the plugin or restarting the daemon stops an answer in progress.
+- Hiding Ask in Settings → Sidebar turns off the window and the selection buttons.
